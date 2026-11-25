@@ -1,0 +1,364 @@
+{
+  "svm_sweep": [
+    {
+      "kernel": "linear",
+      "C": 0.01,
+      "train_acc": 49.08,
+      "val_acc": 39.72,
+      "sv_frac": 0.9298,
+      "n_support_vectors": 4649,
+      "time_sec": 11.537182807922363
+    },
+    {
+      "kernel": "linear",
+      "C": 0.1,
+      "train_acc": 52.6,
+      "val_acc": 39.58,
+      "sv_frac": 0.8974,
+      "n_support_vectors": 4487,
+      "time_sec": 15.7340829372406
+    },
+    {
+      "kernel": "linear",
+      "C": 1.0,
+      "train_acc": 54.400000000000006,
+      "val_acc": 39.06,
+      "sv_frac": 0.9234,
+      "n_support_vectors": 4617,
+      "time_sec": 19.12582015991211
+    },
+    {
+      "kernel": "linear",
+      "C": 10.0,
+      "train_acc": 24.94,
+      "val_acc": 22.1,
+      "sv_frac": 0.9994,
+      "n_support_vectors": 4997,
+      "time_sec": 21.588746070861816
+    },
+    {
+      "kernel": "linear",
+      "C": 100.0,
+      "train_acc": 23.880000000000003,
+      "val_acc": 22.38,
+      "sv_frac": 0.9996,
+      "n_support_vectors": 4998,
+      "time_sec": 23.403404712677002
+    },
+    {
+      "kernel": "poly",
+      "C": 0.01,
+      "train_acc": 19.1,
+      "val_acc": 15.959999999999999,
+      "sv_frac": 0.9992,
+      "n_support_vectors": 4996,
+      "time_sec": 7.671721458435059
+    },
+    {
+      "kernel": "poly",
+      "C": 0.1,
+      "train_acc": 34.94,
+      "val_acc": 23.24,
+      "sv_frac": 0.9866,
+      "n_support_vectors": 4933,
+      "time_sec": 8.603885173797607
+    },
+    {
+      "kernel": "poly",
+      "C": 1.0,
+      "train_acc": 73.98,
+      "val_acc": 35.0,
+      "sv_frac": 0.9614,
+      "n_support_vectors": 4807,
+      "time_sec": 8.494684934616089
+    },
+    {
+      "kernel": "poly",
+      "C": 10.0,
+      "train_acc": 97.18,
+      "val_acc": 38.18,
+      "sv_frac": 0.9422,
+      "n_support_vectors": 4711,
+      "time_sec": 9.440462589263916
+    },
+    {
+      "kernel": "poly",
+      "C": 100.0,
+      "train_acc": 99.98,
+      "val_acc": 37.62,
+      "sv_frac": 0.9356,
+      "n_support_vectors": 4678,
+      "time_sec": 8.703193664550781
+    },
+    {
+      "kernel": "rbf",
+      "C": 0.01,
+      "train_acc": 36.58,
+      "val_acc": 33.08,
+      "sv_frac": 1.0,
+      "n_support_vectors": 5000,
+      "time_sec": 18.936227560043335
+    },
+    {
+      "kernel": "rbf",
+      "C": 0.1,
+      "train_acc": 43.26,
+      "val_acc": 38.16,
+      "sv_frac": 0.99,
+      "n_support_vectors": 4950,
+      "time_sec": 18.598002672195435
+    },
+    {
+      "kernel": "rbf",
+      "C": 1.0,
+      "train_acc": 75.78,
+      "val_acc": 46.0,
+      "sv_frac": 0.9546,
+      "n_support_vectors": 4773,
+      "time_sec": 14.239873170852661
+    },
+    {
+      "kernel": "rbf",
+      "C": 10.0,
+      "train_acc": 99.36,
+      "val_acc": 45.800000000000004,
+      "sv_frac": 0.9634,
+      "n_support_vectors": 4817,
+      "time_sec": 14.353212356567383
+    },
+    {
+      "kernel": "rbf",
+      "C": 100.0,
+      "train_acc": 100.0,
+      "val_acc": 45.18,
+      "sv_frac": 0.9642,
+      "n_support_vectors": 4821,
+      "time_sec": 14.81974983215332
+    }
+  ],
+  "selected_svm": {
+    "kernel": "rbf",
+    "C": 1.0,
+    "best_val_acc": 46.0,
+    "final_test_acc": 46.379999999999995
+  },
+  "top3_difficult_pairs": [
+    {
+      "pair": "cat vs dog",
+      "classes": [
+        3,
+        5
+      ],
+      "mutual_errors": 377,
+      "nb_scores": [
+        -0.0004925209074130021,
+        0.001230015596910189
+      ],
+      "nb_true": [
+        "cat",
+        "cat"
+      ]
+    },
+    {
+      "pair": "automobile vs truck",
+      "classes": [
+        1,
+        9
+      ],
+      "mutual_errors": 365,
+      "nb_scores": [
+        -0.0001723849598581073,
+        0.0011908256170694576
+      ],
+      "nb_true": [
+        "automobile",
+        "automobile"
+      ]
+    },
+    {
+      "pair": "bird vs deer",
+      "classes": [
+        2,
+        4
+      ],
+      "mutual_errors": 308,
+      "nb_scores": [
+        -1.1428518819717182e-05,
+        -6.69740599641977e-05
+      ],
+      "nb_true": [
+        "bird",
+        "deer"
+      ]
+    }
+  ],
+  "clustering": {
+    "val_sweep": [
+      {
+        "method": "KMeans",
+        "k": 8,
+        "val_silhouette": 0.02807413972914219,
+        "inertia": 496057.40625
+      },
+      {
+        "method": "KMeans",
+        "k": 10,
+        "val_silhouette": 0.025043267756700516,
+        "inertia": 485242.5
+      },
+      {
+        "method": "KMeans",
+        "k": 12,
+        "val_silhouette": 0.025070397183299065,
+        "inertia": 476864.5625
+      },
+      {
+        "method": "KMeans",
+        "k": 15,
+        "val_silhouette": 0.014455032534897327,
+        "inertia": 467490.125
+      },
+      {
+        "method": "GMM-diag",
+        "k": 10,
+        "val_silhouette": -0.03891956806182861,
+        "inertia": 0.0
+      }
+    ],
+    "ari": 0.04900214018841694,
+    "nmi": 0.10110985744055255,
+    "contingency_matrix": [
+      [
+        31,
+        103,
+        107,
+        115,
+        105,
+        77,
+        193,
+        53,
+        30,
+        24
+      ],
+      [
+        24,
+        80,
+        58,
+        144,
+        173,
+        143,
+        87,
+        140,
+        35,
+        42
+      ],
+      [
+        203,
+        28,
+        81,
+        57,
+        18,
+        46,
+        23,
+        20,
+        39,
+        26
+      ],
+      [
+        134,
+        105,
+        43,
+        22,
+        20,
+        39,
+        8,
+        61,
+        319,
+        143
+      ],
+      [
+        56,
+        158,
+        76,
+        152,
+        63,
+        270,
+        121,
+        114,
+        113,
+        80
+      ],
+      [
+        269,
+        23,
+        71,
+        14,
+        26,
+        11,
+        5,
+        16,
+        195,
+        31
+      ],
+      [
+        130,
+        76,
+        276,
+        173,
+        251,
+        183,
+        170,
+        178,
+        63,
+        47
+      ],
+      [
+        48,
+        200,
+        238,
+        202,
+        287,
+        161,
+        297,
+        181,
+        49,
+        152
+      ],
+      [
+        42,
+        91,
+        17,
+        64,
+        11,
+        43,
+        75,
+        60,
+        16,
+        133
+      ],
+      [
+        63,
+        136,
+        33,
+        57,
+        46,
+        27,
+        21,
+        177,
+        141,
+        322
+      ]
+    ],
+    "disagreement_study": {
+      "classes": [
+        "automobile",
+        "truck"
+      ],
+      "svm_pairwise_acc": 55.25,
+      "dominant_cluster": 9,
+      "cluster_automobile_count": 136,
+      "cluster_truck_count": 322,
+      "shared_fraction": 0.229
+    }
+  }
+}

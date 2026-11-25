@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+data/cifar/
+data/*.tgz
+data/*.tar.gz
+data/cifar-10-batches-py/
+data/cifar10_split_26012.npz
+checkpoints/*.pt
+report/test_print.pdf
+.DS_Store
