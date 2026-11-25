@@ -1,0 +1,239 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[margin=0.68in]{geometry}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{caption}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+\title{\textbf{Inductive Biases, Memorization Dynamics, Autoencoders, SVM Geometry, and Clustering on CIFAR-10}}
+
+\author{
+    \textbf{Ravikaran Singh} \quad | \quad Roll Number: \texttt{M26CSE012} \\
+    Department of Computer Science and Engineering, Indian Institute of Technology Jodhpur \\
+    \textbf{Repository:} \url{https://github.com/ravikaranrathore/ML-Assignment-3} \\
+    \textbf{Commit Hash:} \texttt{7f33848004e1af4f676a81e84ae0b3ea8a2e4e74}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a controlled empirical investigation of representation learning, inductive biases, memorization, margin geometry, and unsupervised clustering on CIFAR-10. Using a deterministic stratified 45,000/5,000 train--validation split seeded by roll number \texttt{M26CSE012} (\texttt{seed = 26012}), all hyperparameter and model selections are performed strictly on validation data before single-pass evaluation on the official 10,000-image test set. First, we disentangle Multi-Layer Perceptron (MLP) failure modes by comparing a Global MLP (55.25\% test accuracy) against a Locally-Connected Network without weight sharing (59.02\%) and a Convolutional Neural Network (72.24\%), and track a 1.71M-parameter MLP under 50\% label noise to demonstrate that generalizable structure is learned (peaking at 45.18\% validation accuracy at epoch 5) prior to brute-force memorization. Second, under parameter-matched optimization ($\approx 350\text{k}$ parameters), we show that a CNN (77.01\%) outperforms an MLP (54.24\%) on clean images, collapses to 49.95\% under fixed spatial pixel permutation while the MLP remains invariant (54.16\%), and retains 67.30\% accuracy under $16\times 16$ center occlusion. Third, we evaluate convolutional autoencoders across bottlenecks $d \in \{32, 128, 512\}$, selecting $d=512$ by validation MSE (0.00469), show that denoising ($d=128$) recovers classifier accuracy on $\sigma=0.2$ Gaussian noise from 12.47\% to 36.03\%, and demonstrate via linear probes that denoising improves semantic separability (43.55\% vs.\ 43.16\%) despite higher reconstruction MSE. Finally (Bonus), on fixed 128-d representations ($N_{\text{sub}}=5{,}000$), an RBF SVM ($C=1.0$) achieves 46.38\% test accuracy, we inspect support vectors and near-boundary test margins on top confused pairs (\textit{cat--dog}, \textit{automobile--truck}, \textit{bird--deer}), and quantify a supervised vs.\ unsupervised disagreement where K-Means ($k=10$, ARI 0.0490, NMI 0.1011) merges \textit{automobiles} and \textit{trucks} into a shared manifold cluster.
+\end{abstract}
+
+\section{Dataset and Experimental Setup}
+All experiments use CIFAR-10 \cite{krizhevsky2009learning} ($32 \times 32$ RGB images, 10 classes). From the 50,000 training images, we construct a single stratified split of 45,000 training images (4,500 per class) and 5,000 validation images (500 per class) using \texttt{seed = 26012}, derived from the numeric digits of roll number \texttt{M26CSE012} in order. Split indices are serialized to \texttt{data/split\_indices\_26012.npz}. All models are trained from scratch without pretrained weights, external data, or test-set tuning. Unless stated otherwise, neural models use AdamW ($\text{lr}=10^{-3}$, weight decay $10^{-4}$), Cosine Annealing scheduling, batch size 256, and standard per-channel normalization ($\mu=(0.4914,0.4822,0.4465)$, $\sigma=(0.2470,0.2435,0.2616)$).
+
+\section{Q1: MLP Failure Modes and Memorization}
+\subsection{Disentangling Spatial Locality vs.\ Weight Sharing}
+A standard MLP flattens each $3\times 32\times 32$ image into $\mathbb{R}^{3072}$, discarding 2D topology. To separate \emph{lack of spatial locality} ($R_1$) from \emph{lack of translation weight sharing} ($R_2$) under a comparable training budget (20 epochs, AdamW), we compare three architectures:
+\begin{enumerate}
+    \item \textbf{Global MLP} ($3072 \to 100 \to 100 \to 10$, 318,810 params): dense global connectivity, no weight sharing.
+    \item \textbf{Locally-Connected Network (LCN)} (248,298 params): partitions the image into a $4\times 4$ grid of $8\times 8$ local patches with 48 unshared filters per location followed by a 128-unit dense layer. This enforces 2D spatial locality ($R_1$) while explicitly prohibiting weight sharing ($R_2$).
+    \item \textbf{Parameter-Matched CNN} (90,186 params): 3-block Conv-BN-ReLU-MaxPool $[16,32,64]$ + FC 64, enforcing both locality and weight sharing.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Q1(a) Model Specifications, Parameter Counts, and Accuracies.}
+\label{tab:q1a}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Model} & \textbf{Params} & \textbf{Best Val (\%)} & \textbf{Test (\%)} \\
+\midrule
+Global MLP ($3072\text{-}100\text{-}100\text{-}10$) & 318,810 & 54.16 & 55.25 \\
+Locally-Connected Net (no sharing) & 248,298 & 59.40 & 59.02 \\
+Parameter-Matched CNN (shared) & 90,186 & 73.76 & 72.24 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/q1_comparison_curves.png}
+    \caption{Q1(a) Train and validation loss/accuracy curves across 20 epochs.}
+    \label{fig:q1a}
+\end{figure}
+
+As shown in Table~\ref{tab:q1a} and Figure~\ref{fig:q1a}, enforcing local receptive fields alone (LCN) improves test accuracy from 55.25\% to 59.02\% (+3.77\%) with 22\% fewer parameters than the Global MLP, isolating lack of spatial locality ($R_1$) as a direct bottleneck. Adding translation weight sharing (CNN) yields a further +13.22\% jump to 72.24\% with only 90,186 parameters, demonstrating that weight sharing prevents spatial overfitting (LCN reaches 93.07\% train vs.\ 58.88\% val accuracy at epoch 20).
+
+\subsection{Memorization vs.\ Generalization Trajectory}
+To test whether useful structure is learned before memorization \cite{zhang2017understanding,arpit2017closer}, we train a high-capacity MLP ($3072 \to 512 \to 256 \to 10$, 1,708,810 params, dropout 0.0) for 25 epochs with 50\% of training labels corrupted uniformly at random. We separately track accuracy on the 50\% clean training subset, 50\% noisy training subset, and clean 5,000 validation split (Figure~\ref{fig:q1b}).
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/q1_memorization_dynamics.png}
+    \caption{Q1(b) Training trajectory under 50\% random label noise.}
+    \label{fig:q1b}
+\end{figure}
+
+In Phase I (epochs 1--5), clean training accuracy surges to 51.36\% and clean validation accuracy peaks at 45.18\%, while noisy training accuracy remains near chance (12.90\%). In Phase II (epochs 6--25), the network memorizes the random labels: noisy training accuracy climbs from 12.90\% to 75.07\%, while clean validation accuracy monotonically degrades from 45.18\% to 31.60\% (final test accuracy: 32.26\%). Thus, the MLP learns generalizable statistical patterns first before fitting non-generalizable noise.
+
+\section{Q2: CNN vs.\ MLP Spatial Inductive Biases}
+\subsection{Fair Comparison and Clean Baseline}
+We define our fairness criterion ex-ante: (1) strict parameter parity at $\approx 350\text{k}$ parameters—MLP ($3072\text{-}110\text{-}110\text{-}10$, 351,790 params) vs.\ CNN ($[32,64,128]$ conv blocks + FC 128, 357,514 params, within 1.6\%); (2) identical optimizer (AdamW, $\text{lr}=10^{-3}$), cosine schedule, 10 epochs, batch size 256, and normalization. On clean CIFAR-10, CNN achieves 77.01\% test accuracy versus 54.24\% for the MLP (+22.77\%, Table~\ref{tab:q2}). We hypothesize this gap stems from the CNN's 2D local receptive fields and translation-equivariant weight sharing.
+
+\begin{table}[t]
+\centering
+\caption{Q2 Test Accuracy, Calibration (ECE), Confidence, and Entropy.}
+\label{tab:q2}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Model / Cond.} & \textbf{Params} & \textbf{Test (\%)} & \textbf{ECE} & \textbf{Conf (C)} & \textbf{Conf (E)} & \textbf{Ent.} \\
+\midrule
+MLP Clean & 351,790 & 54.24 & 0.0122 & 0.636 & 0.455 & 1.242 \\
+CNN Clean & 357,514 & 77.01 & 0.0838 & 0.904 & 0.688 & 0.406 \\
+\midrule
+MLP Permuted & 351,790 & 54.16 & 0.0086 & 0.632 & 0.451 & 1.251 \\
+CNN Permuted & 357,514 & 49.95 & 0.1833 & 0.766 & 0.600 & 0.882 \\
+\midrule
+MLP Occluded & 351,790 & 50.17 & 0.0153 & 0.584 & 0.421 & 1.380 \\
+CNN Occluded & 357,514 & 67.30 & 0.0970 & 0.838 & 0.629 & 0.643 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Spatial Disturbance (Fixed Pixel Permutation)}
+We apply a fixed random spatial permutation $\pi \in S_{1024}$ (\texttt{seed=26012}) identically to every image in train, validation, and test splits, preserving all pixel values while destroying 2D adjacency. \textit{Prior Expectation:} Since an MLP's first linear layer can absorb any fixed permutation via column reordering ($W' = W P_\pi^\top$), MLP accuracy should remain invariant; conversely, CNN performance should collapse because $3\times 3$ filters lose local edge structure. \textit{Observed:} MLP test accuracy is virtually unchanged (54.16\%, $\Delta = -0.08\%$), whereas CNN drops by $-27.06\%$ to 49.95\% (below the MLP!) with severe miscalibration ($\text{ECE}=0.1833$).
+
+\subsection{Center Occlusion and Confidence Analysis}
+To distinguish whether the CNN relies primarily on \emph{global holistic shape} or \emph{local peripheral textures}, we zero out the central $16\times 16$ region (25\% of spatial area, centered on the primary object) across train, validation, and test images. Under occlusion, CNN retains 67.30\% test accuracy ($\Delta = -9.71\%$) vs.\ MLP 50.17\% ($\Delta = -4.07\%$). Figure~\ref{fig:q2} shows the accuracy comparison and softmax confidence distributions: CNN exhibits higher confidence on correct predictions (0.904 clean, 0.838 occluded) than errors (0.688, 0.629), though it is less calibrated ($\text{ECE}=0.0838\text{--}0.0970$) than the MLP ($\text{ECE}=0.0122\text{--}0.0153$) \cite{guo2017calibration}. Together, the three conditions confirm that CNN superiority depends critically on 2D local adjacency (lost under permutation), while distributed local textures around object borders enable strong robustness even when central global context is occluded.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/q2_conditions_and_confidence.png}
+    \caption{Q2 Test accuracy across conditions and softmax confidence distributions.}
+    \label{fig:q2}
+\end{figure}
+
+\section{Q3: Autoencoders, Denoising, and Probes}
+\subsection{Bottleneck Capacity and Model Selection}
+We train three convolutional autoencoders (3-layer stride-2 Conv encoder, linear bottleneck $d \in \{32, 128, 512\}$, 3-layer ConvTranspose decoder with Sigmoid output) for 10 epochs using MSE loss on $[0,1]$-scaled images (Table~\ref{tab:q3}). Under pure reconstruction error on the validation set, \textbf{AE\_512} is selected with the lowest validation MSE (0.00469) and achieves a final test MSE of \textbf{0.00468}.
+
+\begin{table}[t]
+\centering
+\caption{Q3 Autoencoder Reconstruction MSE and Linear Probe Accuracies.}
+\label{tab:q3}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Model} & \textbf{Params} & \textbf{Val MSE} & \textbf{Test MSE} & \textbf{Probe Test (\%)} \\
+\midrule
+AE\_32 & 392,515 & 0.01235 & 0.01233 & 34.50 \\
+AE\_128 & 785,827 & 0.00608 & 0.00607 & 43.16 \\
+AE\_512 & 2,359,075 & \textbf{0.00469} & \textbf{0.00468} & \textbf{50.77} \\
+DAE\_128 ($\sigma=0.2$) & 785,827 & 0.00746 & 0.00746 & 43.55 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Denoising Autoencoder and Classifier Recovery}
+We corrupt images with additive Gaussian noise ($\sigma=0.2$, clipped to $[0,1]$) and train a denoising autoencoder (\textbf{DAE\_128}) \cite{vincent2008extracting} using noisy inputs and clean targets without class labels. Using the fixed clean CNN classifier from Q2 (77.01\% clean test accuracy), we evaluate test classification on: (1) Corrupted images: \textbf{12.47\%}; (2) Clean AE\_128 reconstructions: \textbf{36.13\%}; (3) DAE\_128 reconstructions: \textbf{36.03\%}. While reconstruction recovers +23.6\% accuracy over raw noisy inputs by suppressing high-frequency noise (Figure~\ref{fig:q3recon}), neither recovers full clean performance (77.01\%) because MSE-optimal reconstructions blur fine discriminative edges, creating a domain shift for the clean-trained CNN.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/q3_denoising_visual_reconstructions.png}
+    \caption{Q3(b) Visual comparison of clean, noisy ($\sigma=0.2$), AE\_128, and DAE\_128 reconstructions.}
+    \label{fig:q3recon}
+\end{figure}
+
+\subsection{Latent Class Information vs.\ Reconstruction Quality}
+We freeze all four encoders and train multinomial Logistic Regression probes (regularization $C$ tuned on validation representations). Across clean autoencoders ($d=32 \to 128 \to 512$), reconstruction MSE and linear probe accuracy agree monotonically (Figure~\ref{fig:q3probe}). However, comparing \textbf{DAE\_128} vs.\ \textbf{AE\_128}, DAE\_128 has higher (worse) clean-target MSE (0.00746 vs.\ 0.00607) yet achieves higher class probe accuracy (43.55\% vs.\ 43.16\%), showing that denoising regularization prioritizes noise-invariant semantic structure over pixel-exact reconstruction.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/q3_reconstruction_vs_class_info.png}
+    \caption{Q3(c) Test reconstruction MSE vs.\ frozen linear probe accuracy.}
+    \label{fig:q3probe}
+\end{figure}
+
+\section{Q4 (Bonus): SVM Geometry and Clustering}
+\subsection{SVM Kernel and Regularization Sweep}
+We fix the frozen 128-d representation from \textbf{AE\_128} (Q3) and sample a fixed stratified training subset of $N_{\text{sub}}=5{,}000$ images (500 per class, \texttt{seed=26012}), standardized via \texttt{StandardScaler} fitted on the training subset only. We sweep $C \in \{0.01, 0.1, 1.0, 10.0, 100.0\}$ across \texttt{linear}, \texttt{poly} (degree 3), and \texttt{rbf} kernels \cite{cortes1995support} (Table~\ref{tab:q4svm}, Figure~\ref{fig:q4sweep}). Small $C$ ($0.01$) underfits across all kernels (e.g., RBF 36.58\% train / 33.08\% val, 100\% support vectors). Large $C$ ($10\text{--}100$) severely overfits on nonlinear kernels (RBF reaches 100.00\% train vs.\ 45.18\% val; Poly reaches 99.98\% train vs.\ 37.62\% val). Selecting strictly by validation accuracy, \textbf{RBF ($C=1.0$)} achieves 46.00\% validation accuracy and \textbf{46.38\%} final official test accuracy.
+
+\begin{table}[t]
+\centering
+\caption{Q4(a) SVM Training/Validation Accuracy and Support Vector Fraction.}
+\label{tab:q4svm}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Kernel} & \textbf{$C$} & \textbf{Train (\%)} & \textbf{Val (\%)} & \textbf{SV Frac} \\
+\midrule
+linear & 0.01 & 49.08 & 39.72 & 0.9298 \\
+linear & 0.10 & 52.60 & 39.58 & 0.8974 \\
+linear & 1.00 & 54.40 & 39.06 & 0.9234 \\
+linear & 10.00 & 24.94 & 22.10 & 0.9994 \\
+linear & 100.00 & 23.88 & 22.38 & 0.9996 \\
+\midrule
+poly & 0.01 & 19.10 & 15.96 & 0.9992 \\
+poly & 0.10 & 34.94 & 23.24 & 0.9866 \\
+poly & 1.00 & 73.98 & 35.00 & 0.9614 \\
+poly & 10.00 & 97.18 & 38.18 & 0.9422 \\
+poly & 100.00 & 99.98 & 37.62 & 0.9356 \\
+\midrule
+rbf & 0.01 & 36.58 & 33.08 & 1.0000 \\
+rbf & 0.10 & 43.26 & 38.16 & 0.9900 \\
+rbf & \textbf{1.00} & 75.78 & \textbf{46.00} & 0.9546 \\
+rbf & 10.00 & 99.36 & 45.80 & 0.9634 \\
+rbf & 100.00 & 100.00 & 45.18 & 0.9642 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/q4_svm_hyperparameter_sweep.png}
+    \caption{Q4(a) Validation accuracy and support vector fraction vs.\ $C$.}
+    \label{fig:q4sweep}
+\end{figure}
+
+\subsection{Support Vectors and Margin Geometry}
+From the test confusion matrix of RBF ($C=1.0$), the three most confused pairs are: (1) \textbf{cat vs.\ dog} (377 mutual errors), (2) \textbf{automobile vs.\ truck} (365 mutual errors), and (3) \textbf{bird vs.\ deer} (308 mutual errors). Figure~\ref{fig:q4geo} displays training support vectors and near-boundary test samples with signed binary decision scores $f(x) \approx 0$ (e.g., $-0.00049$ and $+0.00123$ for \textit{cat vs.\ dog}; $-0.00017$ and $+0.00119$ for \textit{automobile vs.\ truck}; $-0.00001$ and $-0.00007$ for \textit{bird vs.\ deer}). Because AE\_128 encodes low-frequency color/pose geometry rather than class-discriminative fine details, animals in similar poses or vehicles on similar road backgrounds collapse near the margin hyperplane.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/q4_support_vectors_geometry.png}
+    \caption{Q4(b) Support vectors and near-boundary test samples for top 3 confused pairs.}
+    \label{fig:q4geo}
+\end{figure}
+
+\subsection{Unsupervised Clustering vs.\ Supervised SVM}
+Evaluating K-Means ($k \in \{8,10,12,15\}$) and diagonal GMM ($k=10$) on validation representations without labels, K-Means outperforms GMM (validation silhouette 0.0250 vs.\ $-0.0389$). Fitting K-Means ($k=10$) on the 45,000 training representations and assigning the 10,000 test representations yields \textbf{ARI = 0.0490} and \textbf{NMI = 0.1011} (contingency matrix in Figure~\ref{fig:q4clus}). A clear quantitative disagreement arises for \textbf{automobile vs.\ truck}: the supervised RBF SVM separates them with 55.25\% pairwise test accuracy (and 46.38\% overall 10-way accuracy), whereas unsupervised K-Means merges 136 automobiles and 322 trucks into Cluster 9 (22.9\% of both classes co-assigned to one cluster) because Euclidean proximity in AE\_128 space is dominated by shared road/metallic textures rather than semantic vehicle-type boundaries.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/q4_clustering_contingency_matrix.png}
+    \caption{Q4(c) Unsupervised K-Means ($k=10$) cluster-to-class contingency table.}
+    \label{fig:q4clus}
+\end{figure}
+
+\section{Model Reuse and Reproduction}
+\textbf{Reuse Identification:} The clean CNN trained in Q2 (\texttt{checkpoints/clean\_cnn.pt}, 77.01\% test accuracy) is reused frozen in Q3(b) to evaluate denoising recovery. The frozen encoder of \textbf{AE\_128} trained in Q3(a) is reused in Q4 for all SVM and clustering experiments. \textbf{Reproduction:} Run \texttt{python -u reproduce.py} from the repository root (or run \texttt{src/dataset.py}, \texttt{src/q1\_experiments.py}, \texttt{src/q2\_experiments.py}, \texttt{src/q3\_experiments.py}, \texttt{src/q4\_experiments.py} in order).
+
+{\small
+\bibliographystyle{ieee_fullname}
+\bibliography{references}
+}
+\end{document}
